@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispute drag</title>
+<meta name="description" content="Finds the merchants that push a payment company over Visa's dispute limit, and the shortest list to fix.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%236d0f2c'/%3E%3Cpath d='M5 20h22' stroke='%23fff' stroke-width='3'/%3E%3Crect x='8' y='7' width='6' height='13' fill='%23ff9bb0'/%3E%3Crect x='18' y='20' width='6' height='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="name">Dispute drag</p>
+    <h1 id="headline"></h1>
+    <div class="gauge" id="gauge" role="img"></div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h2>Who pulls the portfolio up, and who holds it down</h2>
+    <p>Each bar is one merchant. Bars above the line have more fraud reports and disputes than their sales allow at 0.5 percent. Bars below the line have room to spare. If the bars add up to more than zero, the payment company is over.</p>
+    <div class="chart"><svg id="chart" role="img"></svg></div>
+    <p id="picked" class="picked" role="status"></p>
+  </section>
+  <section>
+    <h2 id="planhead"></h2>
+    <p id="plantext"></p>
+    <div id="plan"></div>
+  </section>
+  <section>
+    <h2>What each action can do</h2>
+    <p>These rates are my starting guesses. Set them to what your own team sees.</p>
+    <div class="sets" id="sets"></div>
+  </section>
+  <section>
+    <h2>Use your own portfolio</h2>
+    <p>Choose a CSV with one row per merchant and one month of online Visa sales: <code>merchant, settled, fraud_reports, disputes, fraud_disputes</code>. It is read in your browser and never uploaded.</p>
+    <p class="acts"><input type="file" id="file" accept=".csv" aria-label="CSV file"></p>
+    <p id="said" role="status"></p>
+  </section>
+  <footer>
+    <p>Limits and exclusions come from <a href="https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf">Visa's fact sheet</a> for its Acquirer Monitoring Program. The thresholds here are the ones for the US, Canada, the EU and Asia Pacific. A payment company should confirm its own numbers with Visa.</p>
+    <p>All 36 merchants are invented. An independent portfolio project by <a href="https://github.com/rbbtz">Rob Betz</a>. It is not connected to Visa.</p>
+  </footer>
+</main>
+<script src="data/sample.js"></script>
+<script src="src/drag.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
