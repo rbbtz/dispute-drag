@@ -4,7 +4,7 @@
 
 **[Open the live demo](https://rbbtz.github.io/dispute-drag/)**
 
-![A gauge at 0.66 percent, above the 0.5 percent limit, over a chart of merchants](docs/screenshot.png)
+![A cargo ship sitting low in the water with its 0.5 percent load line below the surface](docs/screenshot.png)
 
 The merchants are invented. The limits are real.
 
@@ -52,6 +52,10 @@ Because it adds up, the shortest list can be found exactly. The tool works out t
 - Refunding early removes the dispute. The fraud report still counts.
 - Proving the buyer is real with matching past orders removes both. Visa calls this Compelling Evidence 3.0.
 - Tighter checks stop fraud before it happens. They also block some good sales, which pushes the ratio back up.
+
+## Why it looks this way
+
+Every cargo ship has a load line painted on its side. If the line is under water, the ship is carrying too much. That is how this limit works, so the portfolio is a ship and Visa's 0.5 percent is its load line. Containers are merchants that add too many events. Empty tanks in the hull are merchants with room to spare, drawn to the same scale. Fix a merchant and the ship rises.
 
 ## Limits
 
