@@ -1,7 +1,7 @@
 {
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const { RULES, events, ratio, total, drag, flagged, plan, parse } = Drag;
+  const { RULES, KINDS, ratio, total, drag, flagged, apply, plan, parse } = Drag;
   const num = (n) => Math.round(n).toLocaleString('en-US');
   const pct = (x) => `${(x * 100).toFixed(2)}%`;
   const SETS = [
@@ -12,49 +12,97 @@
   ];
   const DO = { refund: 'Refund disputes early', evidence: 'Show matching past orders', checks: 'Tighter checks at checkout' };
   let list = parse(SAMPLE), result, pick = null;
+  const fixed = new Set();
   const rate = Object.fromEntries(SETS.map(([k, , v]) => [k, v / 100]));
+
+  // The set of actions that takes the most off one merchant. The plan may need fewer, so it wins where it applies.
+  function bestUse(m) {
+    const step = result.steps.find((x) => x.m.id === m.id); if (step) return step.use;
+    let best = null;
+    for (let bits = 1; bits < 8; bits++) {
+      const use = Object.fromEntries(KINDS.map((k, i) => [k, !!(bits & (1 << i))])), left = drag(apply(m, use, rate));
+      if (!best || left < best.left - 1e-9) best = { use, left };
+    }
+    return best.use;
+  }
+  const after = (m) => (fixed.has(m.id) ? apply(m, bestUse(m), rate) : m);
+  const does = (m) => KINDS.filter((k) => bestUse(m)[k]).map((k) => DO[k]);
+  const SAY = { ok: 'Under the limit', above: 'Above standard', excessive: 'Excessive' };
 
   function draw() {
     result = plan(list, rate);
     const now = total(list), then = total(result.after), n = result.steps.length, bad = list.filter(flagged).length;
+    const live = total(list.map(after));
     $('headline').textContent = now.level === 'ok' ? 'This portfolio is under Visa’s limit.'
       : `${bad ? `${bad} ${bad === 1 ? 'merchant breaks' : 'merchants break'} Visa’s merchant limit.` : 'No merchant breaks Visa’s limit. Together they do.'}${result.done ? ` Fix ${n} of ${list.length}.` : ''}`;
-    const top = Math.max(0.01, now.ratio * 1.1), x = (r) => (r / top) * 100;
-    const edge = (r) => Math.min(94, Math.max(6, x(r)));
-    $('gauge').innerHTML = `<div class="track"><i class="a" style="flex:${RULES.above / top}"></i><i class="b" style="flex:${(RULES.excessive - RULES.above) / top}"></i><i class="c" style="flex:${(top - RULES.excessive) / top}"></i></div><b style="left:${edge(now.ratio)}%">${pct(now.ratio)} now</b>${n && Math.abs(x(now.ratio) - x(then.ratio)) > 24 ? `<b class="new" style="left:${edge(then.ratio)}%">${pct(then.ratio)} after</b>` : ''}<span style="left:${x(RULES.above)}%">0.5%<br>Above standard</span><span style="left:${x(RULES.excessive)}%">0.7%<br>Excessive</span>`;
-    $('gauge').setAttribute('aria-label', `The portfolio is at ${pct(now.ratio)}. Visa's limits are 0.5 percent and 0.7 percent.${n ? ` After the plan it is at ${pct(then.ratio)}.` : ''}`);
-    $('planhead').textContent = now.level === 'ok' ? 'Nothing to fix this month' : result.done ? `The shortest plan: ${n} ${n === 1 ? 'merchant' : 'merchants'}` : 'These actions are not enough';
+    $('read').className = `read ${live.level}`;
+    $('read').innerHTML = `<b>${live.ratio >= 0.00495 && live.ratio < 0.00505 ? `${(live.ratio * 100).toFixed(3)}%` : pct(live.ratio)}</b><span>${SAY[live.level]}</span><small>${fixed.size ? `${fixed.size} ${fixed.size === 1 ? 'merchant' : 'merchants'} fixed` : 'Fraud reports and disputes, as a share of sales'}</small>`;
+    const planned = n && result.steps.every((x) => fixed.has(x.m.id));
+    $('all').hidden = !n || planned; $('all').textContent = n === 1 ? 'Fix the one that matters' : `Fix the ${n} that matter`;
+    $('none').hidden = !fixed.size;
+    $('planhead').textContent = now.level === 'ok' ? 'Nothing to fix this month' : result.done ? `The shortest plan is ${n} ${n === 1 ? 'merchant' : 'merchants'}` : 'These actions are not enough';
     $('plantext').textContent = now.level === 'ok' ? 'The portfolio has room to spare at the current rates.'
       : `${result.done ? `This takes the portfolio from ${pct(now.ratio)} to ${(then.ratio * 100).toFixed(3)}%. No shorter list works at the rates set below.` : `Even with every action on every merchant that helps, the portfolio stays at ${pct(then.ratio)}. It needs higher rates or fewer risky merchants.`}`;
-    $('plan').innerHTML = result.steps.map((s) => `<div class="step"><div><strong>${esc(s.m.name)}</strong><small>${pct(ratio(s.m))} on its own, ${flagged(s.m) ? 'over' : 'under'} the 1.5% merchant limit</small></div><ul>${Object.keys(DO).filter((k) => s.use[k]).map((k) => `<li>${DO[k]}</li>`).join('')}</ul><div class="gain">${num(s.gain)}<small>fewer excess events</small></div></div>`).join('');
-    chart();
+    $('plan').innerHTML = result.steps.map((s) => `<div class="step"><div><strong>${esc(s.m.name)}</strong><small>${pct(ratio(s.m))} on its own, ${flagged(s.m) ? 'over' : 'under'} the 1.5% merchant limit</small></div><p>${KINDS.filter((k) => s.use[k]).map((k) => DO[k]).join('. ')}.</p><div class="gain">${num(s.gain)}<small>excess events gone</small></div></div>`).join('');
+    ship(live); show();
   }
 
-  function chart() {
-    const svg = $('chart'), w = svg.clientWidth, h = svg.clientHeight; if (!w) return;
-    const bars = [...list].sort((a, b) => drag(b) - drag(a)), v = bars.map((m) => drag(m));
-    const hi = Math.max(1, ...v), lo = Math.min(-1, ...v), y = (d) => 24 + ((hi - d) / (hi - lo)) * (h - 48), step = w / bars.length;
-    const chosen = new Set(result.steps.map((s) => s.m.id));
-    let out = '';
-    bars.forEach((m, i) => { const d = v[i], y0 = y(Math.max(0, d)), y1 = y(Math.min(0, d)); out += `<rect data-i="${m.id}" x="${i * step + 1}" y="${y0}" width="${Math.max(1, step - 3)}" height="${Math.max(2, y1 - y0)}" fill="${chosen.has(m.id) ? '#6d0f2c' : d > 0 ? '#ff7f9b' : '#c79aa6'}"><title>${esc(m.name)}: ${num(d)}</title></rect>`; });
-    out += `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="#2b0713" stroke-width="2"/><text x="${w}" y="${y(hi) + 14}" text-anchor="end">Dark bars are in the plan</text><text x="0" y="${h - 4}">Room to spare below the line</text>`;
-    svg.innerHTML = out;
-    svg.setAttribute('aria-label', `${v.filter((d) => d > 0).length} merchants push the portfolio up and ${v.filter((d) => d <= 0).length} hold it down.`);
-    show(pick === null ? bars[0].id : pick);
+  function ship(live) {
+    const svg = $('ship'), w = svg.clientWidth, h = svg.clientHeight; if (!w) return;
+    const phone = w < 640, sea = h * (phone ? 0.62 : 0.65), k = h * 0.052;           // k: hull height for each 0.1 percent
+    const hullH = k * 10, deckL = phone ? 10 : Math.max(20, w * 0.05), deckR = w - (phone ? 10 : Math.max(20, w * 0.05)), long = deckR - deckL;
+    const house = phone ? 34 : 104, bow = phone ? 34 : 110, from = deckL + house + (phone ? 6 : 16), room = deckR - bow * 0.35 - from;
+    const rate100 = Math.min(0.97, live.ratio * 100);
+    const mark = (p) => hullH - p * 10 * k;                        // distance below the deck of a painted mark
+    const loads = list.map((m) => ({ m, d: drag(m), left: drag(after(m)) }));
+    const up = loads.filter((x) => x.d > 0).sort((a, b) => b.d - a.d), down = loads.filter((x) => x.d <= 0).sort((a, b) => a.d - b.d);
+    const sum = up.reduce((t, x) => t + x.d, 0) || 1, box = phone ? 27 : Math.round(h * 0.064), rows = phone ? 5 : 4;
+    const scale = Math.min((room * rows * 0.9) / sum, (room * 0.98) / Math.max(1, ...up.map((x) => x.d)));
+    const chosen = new Set(result.steps.map((x) => x.m.id));
+    // Fill rows from the deck up, largest first, wherever each box still fits.
+    const pack = (items, width, size) => { const used = []; return items.map((x) => { const s = Math.max(3, size(x) * scale); let r = used.findIndex((u) => u + s <= width); if (r < 0) { r = used.length; used.push(0); } const at = used[r]; used[r] += s; return { x, s, r, at }; }); };
+    const word = (name, s) => (s > name.length * (phone ? 6.1 : 7.4) + 12 ? name : '');
+    const cargo = pack(up, room, (x) => x.d).map(({ x, s, r, at }) => {
+      const left = Math.max(0, Math.min(s, x.left * scale)), y = -(r + 1) * box, on = fixed.has(x.m.id), px = from + at;
+      const cls = `${chosen.has(x.m.id) ? 'plan' : ''}${pick === x.m.id ? ' pick' : ''}`;
+      return `<g class="load ${cls}" data-i="${x.m.id}"><title>${esc(x.m.name)}: ${num(on ? Math.max(0, x.left) : x.d)} events too many</title>${on ? `<rect class="gone" x="${px + 1.5}" y="${y + 1.5}" width="${Math.max(1, s - 3)}" height="${box - 3}"/>` : ''}${on && left < 3 ? '' : `<rect class="box" x="${px + 1}" y="${y + 1}" width="${Math.max(1, (on ? left : s) - 2)}" height="${box - 2}"/>`}${word(x.m.name, on ? left : s) ? `<text x="${px + 9}" y="${y + box / 2 + 5}">${esc(x.m.name)}</text>` : ''}</g>`;
+    }).join('');
+    const inL = deckL + (phone ? 14 : 40), inW = long - bow - (phone ? 22 : 80) - (phone ? 46 : 96), tank = phone ? 20 : 26;
+    const tanks = pack(down, inW, (x) => -x.d).map(({ x, s, r, at }) => { const y = (phone ? 14 : 18) + r * (tank + 3); return y + tank < hullH - 8 ? `<g class="load" data-i="${x.m.id}"><title>${esc(x.m.name)}: room for ${num(-x.d)} more events</title><rect class="tank${pick === x.m.id ? ' pick' : ''}" x="${inL + at + 1}" y="${y}" width="${Math.max(2, s - 3)}" height="${tank}"/></g>` : ''; }).join('');
+    const mx = deckR - bow - (phone ? 6 : 30);
+    const marks = [3, 4, 5, 6, 7, 8].map((p) => `${p === 5 ? '' : `<text class="draft" x="${mx - 34}" y="${mark(p / 10) + 5}" text-anchor="end">0.${p}</text>`}<path d="M${mx - 28} ${mark(p / 10)}h${p === 5 || p === 7 ? 28 : 12}" stroke="#fff" stroke-width="${p === 5 ? 5 : 2.5}"/>`).join('');
+    const hull = `M${deckL} 0H${deckR}C${deckR - bow * 0.35} ${hullH * 0.3} ${deckR - bow * 0.8} ${hullH * 0.7} ${deckR - bow} ${hullH}H${deckL + (phone ? 16 : 46)}Q${deckL + 4} ${hullH * 0.75} ${deckL} 0Z`;
+    const bridge = `<path class="bridge" d="M${deckL + 6} 0V${-box * 3.6}h${house * 0.62}v${box * 1.1}h${house * 0.24}V0Z"/><path class="glass" d="M${deckL + 6 + house * 0.1} ${-box * 3.15}h${house * 0.42}v${box * 0.42}h${-house * 0.42}z"/>`;
+    const inner = `<defs><clipPath id="hullclip"><path d="${hull}"/></clipPath></defs>${bridge}<path class="hull" d="${hull}"/><g clip-path="url(#hullclip)"><rect class="keel" x="0" y="${mark(0.5)}" width="${w}" height="${hullH}"/>${tanks}</g>${cargo}`;
+    const shift = sea - mark(rate100);
+    if (!svg.querySelector('#hullg')) svg.innerHTML = '<g id="deep"></g><g id="hullg" class="float"></g><g id="water"></g><g id="marks" class="float"></g>';
+    $('hullg').innerHTML = inner;
+    // Painted marks sit above the water in the drawing so the load line can be read even when it is under.
+    $('marks').innerHTML = `<path d="M0 ${mark(0.5)}H${w}" clip-path="url(#hullclip)" stroke="#fff" stroke-width="4"/><text class="draft" x="${inL}" y="${mark(0.5) - 9}">Load line, 0.5%</text>${marks}`;
+    for (const id of ['hullg', 'marks']) $(id).style.transform = `translateY(${shift}px)`;
+    $('deep').innerHTML = `<rect x="-10" y="${sea}" width="${w + 20}" height="${h}" fill="#0f4a55"/>`;
+    svg.querySelector('#water').innerHTML = `<rect class="sea" x="-10" y="${sea}" width="${w + 20}" height="${h}"/><path class="top" d="M-10 ${sea}H${w + 20}"/>`;
+    svg.setAttribute('aria-label', `The ship sits at ${pct(live.ratio)}. ${live.ratio >= RULES.above ? 'Its 0.5 percent load line is under water.' : 'Its 0.5 percent load line is above the water.'} ${up.length} merchants are cargo and ${down.length} have room to spare.`);
   }
-  function show(id) {
-    const m = list.find((x) => x.id === id); if (!m) return;
-    const d = drag(m);
-    $('picked').textContent = `${m.name}: ${num(m.settled)} sales, ${num(m.fraud)} fraud reports and ${num(m.disputes)} disputes. That is ${pct(ratio(m))}. It ${d > 0 ? `adds ${num(d)} more events than its sales allow` : `leaves room for ${num(-d)} more events`}. Choose any bar to see that merchant.`;
+
+  function show() {
+    if (pick === null) pick = (result.steps[0] || { m: [...list].sort((a, b) => drag(b) - drag(a))[0] }).m.id;
+    const m = list.find((x) => x.id === pick); if (!m) return;
+    const d = drag(m), on = fixed.has(m.id), left = drag(after(m));
+    $('picked').innerHTML = `<h2>${esc(m.name)}</h2><p>${num(m.settled)} sales, ${num(m.fraud)} fraud reports and ${num(m.disputes)} disputes. That is ${pct(ratio(m))} on its own. ${d > 0 ? `It has ${num(d)} more events than its sales allow.` : `It has room for ${num(-d)} more events.`}${on ? ` Fixed, it has ${left > 0 ? `${num(left)} too many` : `room for ${num(-left)}`}.` : ''}</p>${d > 0 ? `<p>${does(m).join('. ')}.</p><button type="button" data-fix="${m.id}">${on ? 'Put it back' : 'Fix this merchant'}</button>` : ''}`;
   }
-  $('chart').onclick = (e) => { if (e.target.dataset.i) { pick = +e.target.dataset.i; show(pick); } };
+  $('ship').onclick = (e) => { const g = e.target.closest('[data-i]'); if (!g) return; pick = +g.dataset.i; draw(); };
+  $('picked').onclick = (e) => { const id = e.target.dataset.fix; if (id === undefined) return; fixed.has(+id) ? fixed.delete(+id) : fixed.add(+id); draw(); $('picked').querySelector('button')?.focus({ preventScroll: true }); };
+  $('all').onclick = () => { fixed.clear(); result.steps.forEach((x) => fixed.add(x.m.id)); draw(); $('none').focus({ preventScroll: true }); };
+  $('none').onclick = () => { fixed.clear(); draw(); $('all').focus({ preventScroll: true }); };
   $('sets').innerHTML = SETS.map(([k, t, v, lo, hi, why]) => `<div><label for="s-${k}">${t}<span id="v-${k}">${v}%</span></label><input type="range" id="s-${k}" data-k="${k}" min="${lo}" max="${hi}" value="${v}"><p>${why}</p></div>`).join('');
   $('sets').oninput = (e) => { const k = e.target.dataset.k; rate[k] = e.target.value / 100; $(`v-${k}`).textContent = `${e.target.value}%`; draw(); };
   $('file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { const next = parse(await f.text()); if (!next.length) throw new Error('It has no merchants.'); list = next; pick = null; draw(); $('said').textContent = `Showing ${list.length} merchants from ${f.name}.`; scrollTo(0, 0); }
+    try { const next = parse(await f.text()); if (!next.length) throw new Error('It has no merchants.'); list = next; pick = null; fixed.clear(); draw(); $('said').textContent = `Showing ${list.length} merchants from ${f.name}.`; scrollTo(0, 0); }
     catch (err) { $('said').textContent = `That file did not work. ${err.message}`; }
   };
   draw();
-  const ro = new ResizeObserver(chart); ro.observe($('chart'));
+  let width = 0;
+  new ResizeObserver(() => { const w = $('ship').clientWidth; if (w !== width) { width = w; ship(total(list.map(after))); } }).observe($('ship'));
 }
