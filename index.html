@@ -29,6 +29,15 @@
     <div>
       <p id="plantext"></p>
       <div id="plan"></div>
+      <p class="acts"><button type="button" id="saveplan">Download the plan</button></p>
+    </div>
+  </section>
+  <section>
+    <h2>Can you take on one more?</h2>
+    <div>
+      <p>Test a new merchant before you sign it. The ship above shows it on deck.</p>
+      <div class="sets two"><div><label for="nsales">Card sales a month<span id="v-nsales"></span></label><input type="range" id="nsales" min="0" max="100" value="0"></div><div><label for="nratio">Its fraud and dispute ratio<span id="v-nratio"></span></label><input type="range" id="nratio" min="0" max="300" step="5" value="90"></div></div>
+      <p class="fit" id="fit" aria-live="polite"></p>
     </div>
   </section>
   <section>
@@ -57,6 +66,7 @@
 </main>
 <script src="data/sample.js"></script>
 <script src="src/drag.js"></script>
+<script src="src/money.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

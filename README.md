@@ -38,6 +38,9 @@ That leaves a gap. A merchant at 0.9 percent passes its own test and still pulls
 | Finds the shortest list to fix | A risk team can work with 4 merchants this month, not 36 |
 | Drops actions a merchant does not need | Every extra ask makes a merchant less likely to act |
 | Lets you set how well each action works | My rates are guesses. Your team has real ones. |
+| Estimates the fees | "0.66 percent" gets less attention than "$44,700 this month" |
+| Tests a new merchant | A good sale can push the whole portfolio over |
+| Downloads the plan | The calls are made by someone else |
 | Reads your own CSV | The file stays in the browser |
 
 ## How it works
@@ -53,6 +56,16 @@ Because it adds up, the shortest list can be found exactly. The tool works out t
 - Proving the buyer is real with matching past orders removes both. Visa calls this Compelling Evidence 3.0.
 - Tighter checks stop fraud before it happens. They also block some good sales, which pushes the ratio back up.
 
+**Fees** follow Visa's published rates as [PayPal](https://paypal.com/us/brc/article/spring-2026-release-guide) and [Braintree](https://developer.paypal.com/braintree/articles/risk-and-security/compliance/network-updates/2026) describe them. In the sample they come to about $44,700 this month and nothing after the plan.
+
+To check a portfolio each month:
+
+```
+node bin/dispute-drag.js portfolio.csv
+```
+
+It exits with an error when the portfolio is over the limit.
+
 ## Why it looks this way
 
 Every cargo ship has a load line painted on its side. If the line is under water, the ship is carrying too much. That is how this limit works, so the portfolio is a ship and Visa's 0.5 percent is its load line. Containers are merchants that add too many events. Empty tanks in the hull are merchants with room to spare, drawn to the same scale. Fix a merchant and the ship rises.
@@ -60,6 +73,7 @@ Every cargo ship has a load line painted on its side. If the line is under water
 ## Limits
 
 - The effect of each action is an assumption you set. I do not have data on real rates.
+- The fee figure is an estimate. Confirm it against your own agreement with your bank.
 - It looks at one month and does not forecast.
 - Visa applies the exclusions depending on when it pulls the data, so the official number can differ.
 - It uses the limits for the US, Canada, the EU and Asia Pacific. Other regions have different ones.
