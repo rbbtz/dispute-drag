@@ -84,7 +84,7 @@
     // Painted marks sit above the water in the drawing so the load line can be read even when it is under.
     $('marks').innerHTML = `<path d="M0 ${mark(0.5)}H${w}" clip-path="url(#hullclip)" stroke="#fff" stroke-width="4"/><text class="draft" x="${inL}" y="${mark(0.5) - 9}">Load line, 0.5%</text>${marks}`;
     for (const id of ['hullg', 'marks']) $(id).style.transform = `translateY(${shift}px)`;
-    $('deep').innerHTML = `<rect x="-10" y="${sea}" width="${w + 20}" height="${h}" fill="#0f4a55"/>`;
+    $('deep').innerHTML = `<rect x="-10" y="${sea}" width="${w + 20}" height="${h}" fill="#437742"/>`;
     svg.querySelector('#water').innerHTML = `<rect class="sea" x="-10" y="${sea}" width="${w + 20}" height="${h}"/><path class="top" d="M-10 ${sea}H${w + 20}"/>`;
     svg.setAttribute('aria-label', `The ship sits at ${pct(live.ratio)}. ${live.ratio >= RULES.above ? 'Its 0.5 percent load line is under water.' : 'Its 0.5 percent load line is above the water.'} ${up.length} merchants are cargo and ${down.length} have room to spare.`);
   }

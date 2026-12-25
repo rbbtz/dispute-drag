@@ -70,6 +70,8 @@ It exits with an error when the portfolio is over the limit.
 
 Every cargo ship has a load line painted on its side. If the line is under water, the ship is carrying too much. That is how this limit works, so the portfolio is a ship and Visa's 0.5 percent is its load line. Containers are merchants that add too many events. Empty tanks in the hull are merchants with room to spare, drawn to the same scale. Fix a merchant and the ship rises.
 
+The colors come from one set in _A Dictionary of Color Combinations_, which Sanzo Wada began in the 1930s. Every project of mine uses the same set.
+
 ## Limits
 
 - The effect of each action is an assumption you set. I do not have data on real rates.
